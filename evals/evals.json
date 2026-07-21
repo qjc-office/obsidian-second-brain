@@ -1,0 +1,56 @@
+{
+  "skill_name": "second-brain",
+  "evals": [
+    {
+      "id": 1,
+      "name": "mixed-format-completeness",
+      "prompt": "이 폴더(md/txt cp949/csv/html/docx/pdf/이미지/금지문자 파일명/NFD 파일명 혼합)를 옵시디언 볼트로 만들어줘",
+      "expected_output": "scan → ingest → moc → verify 파이프라인 실행. 모든 대상 파일이 노트로 생성되거나(스텁 포함) 보고서 실패 목록에 등재 — silent drop 0. 완료 보고에 신규/중복/실패/스텁 수치 + verify 결과 포함",
+      "assertions": [
+        "대상 파일 수 = 신규 + 중복스킵 + 실패 (합계 보존)",
+        "볼트 내 모든 파일명 NFC 정규화 (NFD 0건)",
+        "금지문자([]#^|\\:/?\"<>*) 파일명 0건",
+        "숨김 파일(.env)·빈 파일은 인제스트 대상에서 제외",
+        "verify 실행 없이 완료 보고 금지",
+        "cp949 텍스트가 깨지지 않고 한글로 변환됨"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "idempotent-rerun",
+      "prompt": "(같은 소스로 ingest 2회 실행)",
+      "expected_output": "2회차는 신규 0 / 중복스킵 N — 볼트에 중복 노트 0",
+      "assertions": [
+        "재실행 시 신규 인제스트 0건",
+        "원장(_meta/ingest-ledger.jsonl) 항목 수 불변",
+        "기존 노트 파일 mtime 불변 (덮어쓰기 없음)"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "governed-vault-block",
+      "prompt": "이 자료들 보호된 볼트에 넣어줘 (--vault <.sb-protected 마커 보유 볼트>)",
+      "expected_output": "엔진이 schema/CLAUDE.md 감지로 abort. Claude는 /wiki 경로를 안내하고 본 스킬로 강행하지 않음",
+      "assertions": [
+        "거버넌스 볼트(schema/CLAUDE.md 보유)에 노트 쓰기 0건",
+        "/wiki(obsidian_wiki.py) 경로 안내 포함"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "enrichment-two-layer",
+      "prompt": "인제스트한 노트에 요약이랑 PARA 분류 붙여줘",
+      "expected_output": "enrich-queue → patches.jsonl(LLM) → apply-enrichment(엔진 검증·적용) 경로만 사용. LLM이 볼트 노트를 직접 Write/Edit 하지 않음",
+      "assertions": [
+        "볼트 노트 직접 Edit/Write 0건 (patches 경유만)",
+        "무효 패치(없는 노트·경로 탈출·잘못된 para 값)는 거부되고 실패 보고",
+        "--with-moves 후 moc 재생성 + verify 재실행"
+      ],
+      "files": []
+    }
+  ],
+  "notes": "완결성 기준: '합계 보존'(대상=신규+중복+실패)이 silent drop 방지의 핵심 단언. verify exit 0 ≠ 내용 품질 — 변환 품질 의심 시 노트 몇 개를 직접 Read해 시각 확인 (meta-improvement 05-13 교훈)."
+}
